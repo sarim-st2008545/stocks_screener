@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura Quant | Orbit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+    body { background:#05070B; color:#E2E8F0; font-family:'Inter',system-ui,sans-serif; }
+    .mono { font-family:'JetBrains Mono',monospace; font-variant-numeric: tabular-nums; }
+    .card { background:linear-gradient(180deg,rgba(16,22,35,.85),rgba(11,15,23,.95)); border:1px solid rgba(27,36,54,.9); border-radius:14px; }
+    th { font-weight:600; color:#94A3B8; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+    td, th { padding:8px 10px; text-align:left; }
+    tr + tr td { border-top:1px solid #151D2C; }
+    .num { text-align:right; }
+    .tab-on { background:#0891B2; color:#fff; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+<header class="border-b border-slate-800 bg-[#05070B]/95 sticky top-0 z-30 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 grid place-items-center text-lg">🪐</div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold tracking-wider uppercase">Aura Quant · Orbit</span>
+          <span id="ver" class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 mono">v1.1</span>
+        </div>
+        <div class="text-xs text-slate-400" id="subtitle">Forward test</div>
+      </div>
+    </div>
+    <nav class="flex gap-1 bg-[#101623] p-1 rounded-xl border border-slate-800 text-sm">
+      <button data-tab="overview" class="tab px-3 py-1.5 rounded-lg tab-on">Overview</button>
+      <button data-tab="signals" class="tab px-3 py-1.5 rounded-lg text-slate-400">Signals</button>
+      <button data-tab="trades" class="tab px-3 py-1.5 rounded-lg text-slate-400">Fills</button>
+      <button data-tab="rankings" class="tab px-3 py-1.5 rounded-lg text-slate-400">Ranking</button>
+      <button data-tab="rules" class="tab px-3 py-1.5 rounded-lg text-slate-400">Rules</button>
+    </nav>
+    <a href="/legacy" class="text-xs text-slate-500 hover:text-slate-300">Legacy (Universe/Galaxy) →</a>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+  <div id="empty" class="hidden card p-6 text-sm text-slate-300">
+    The Orbit forward test hasn't started yet. It starts automatically after the next US market close (daily job at 22:30 UTC),
+    or when the job is run manually from GitHub Actions.
+  </div>
+
+  <!-- OVERVIEW -->
+  <section id="tab-overview" class="space-y-6">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-4"><div class="text-xs text-slate-400">Paper account</div><div id="k-equity" class="text-2xl font-extrabold mono mt-1">–</div><div id="k-start" class="text-xs text-slate-500 mt-1"></div></div>
+      <div class="card p-4"><div class="text-xs text-slate-400">Return since start</div><div id="k-ret" class="text-2xl font-extrabold mono mt-1">–</div><div id="k-bench" class="text-xs text-slate-500 mt-1"></div></div>
+      <div class="card p-4"><div class="text-xs text-slate-400">Invested now</div><div id="k-inv" class="text-2xl font-extrabold mono mt-1">–</div><div id="k-cash" class="text-xs text-slate-500 mt-1"></div></div>
+      <div class="card p-4"><div class="text-xs text-slate-400">Worst drop so far</div><div id="k-dd" class="text-2xl font-extrabold mono mt-1">–</div><div id="k-days" class="text-xs text-slate-500 mt-1"></div></div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card p-4 lg:col-span-2">
+        <div class="flex items-center justify-between mb-2">
+          <div class="font-semibold text-sm">Account vs <span id="bench-name">SPY</span> (same start, same money)</div>
+          <div class="text-xs text-slate-400"><span class="inline-block w-3 h-0.5 bg-cyan-400 align-middle"></span> Orbit
+            <span class="inline-block w-3 h-0.5 bg-slate-500 align-middle ml-3"></span> <span id="bench-name2">SPY</span></div>
+        </div>
+        <div id="chart" class="h-64"></div>
+      </div>
+      <div class="card p-4 space-y-3">
+        <div class="font-semibold text-sm">Gravity gear</div>
+        <div id="gear-big" class="text-4xl font-extrabold mono">–</div>
+        <div id="gear-rows" class="space-y-2 text-sm"></div>
+        <div id="gear-note" class="text-xs text-slate-500"></div>
+      </div>
+    </div>
+
+    <div class="card p-4">
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold text-sm">Pending orders (fill at the next regular-session open)</div>
+      </div>
+      <div id="pending" class="text-sm text-slate-400">None</div>
+    </div>
+
+    <div class="card p-4 overflow-x-auto">
+      <div class="font-semibold text-sm mb-2">Holdings at the last close</div>
+      <table class="w-full text-sm"><thead><tr><th>Stock</th><th class="num">Shares</th><th class="num">Last close</th><th class="num">Value</th><th class="num">Weight</th><th class="num">P&amp;L</th><th>Since</th></tr></thead>
+        <tbody id="holdings"></tbody></table>
+    </div>
+  </section>
+
+  <!-- SIGNALS -->
+  <section id="tab-signals" class="hidden card p-4 overflow-x-auto">
+    <div class="font-semibold text-sm mb-1">Signal history</div>
+    <div class="text-xs text-slate-500 mb-3">Every order Orbit has issued. Signals are created after the close and filled at the next open.</div>
+    <table class="w-full text-sm"><thead><tr><th>Signal date</th><th>Fill date</th><th>Stock</th><th>Action</th><th>Reason</th><th class="num">Weight before</th><th class="num">Target</th><th class="num">Gear</th><th class="num">Fill price</th><th>Status</th></tr></thead>
+      <tbody id="signals"></tbody></table>
+  </section>
+
+  <!-- TRADES -->
+  <section id="tab-trades" class="hidden card p-4 overflow-x-auto">
+    <div class="font-semibold text-sm mb-3">Fills in the paper account</div>
+    <table class="w-full text-sm"><thead><tr><th>Date</th><th>Stock</th><th>Side</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Value</th><th class="num">Cost</th><th class="num">Realized P&amp;L</th></tr></thead>
+      <tbody id="trades"></tbody></table>
+  </section>
+
+  <!-- RANKINGS -->
+  <section id="tab-rankings" class="hidden card p-4 overflow-x-auto">
+    <div class="font-semibold text-sm mb-1">Latest revenue-growth ranking <span id="rank-date" class="text-slate-400 font-normal"></span></div>
+    <div class="text-xs text-slate-500 mb-3">Annual revenue, latest fiscal year vs the year before, from SEC filings published by the ranking date. The faster-growing half is held.</div>
+    <table class="w-full text-sm"><thead><tr><th>#</th><th>Stock</th><th class="num">Revenue growth</th><th>Fiscal year end</th><th>Filed</th><th>Held</th><th>Note</th></tr></thead>
+      <tbody id="rankings"></tbody></table>
+  </section>
+
+  <!-- RULES -->
+  <section id="tab-rules" class="hidden card p-5 text-sm text-slate-300 space-y-3 leading-relaxed">
+    <div class="font-semibold text-white">How Orbit works</div>
+    <ol class="list-decimal ml-5 space-y-2">
+      <li><b>Candidates:</b> S&amp;P 500 chip stocks (semiconductors, chip equipment, electronic test, optical inspection) plus TSM, ASML and ARM: <span id="cands" class="mono text-xs text-slate-400"></span></li>
+      <li><b>What to own:</b> on the last trading day of each month, rank them by annual revenue growth from SEC filings and hold the faster-growing half, equal amounts each.</li>
+      <li><b>How much to own (Gravity gear):</b> one third of the account for each that holds: S&amp;P 500 above its 200-day average; dollar index below its 200-day average; 10-year yield not up more than 0.30 points in 20 days. The rest stays in cash (0%).</li>
+      <li><b>Timing:</b> everything is decided on the official 4:00 PM New York close and filled at the next regular-session open. Overnight (23/5) trading is ignored.</li>
+      <li><b>Halal:</b> long only, no margin, no shorting. Costs of 0.10% per dollar traded are deducted.</li>
+    </ol>
+    <div class="text-slate-400">Backtest 2012 to Dec 2026: 24.3% a year, worst drop -33.6%. Cautious expectation 18 to 21% a year. Full details in ORBIT_STRATEGY.md in the repository.</div>
+  </section>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const usd = v => v == null ? '–' : '$' + Number(v).toLocaleString(undefined, {maximumFractionDigits: 0});
+const usd2 = v => v == null ? '–' : '$' + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v, d = 1) => v == null ? '–' : (v >= 0 ? '+' : '') + (100 * v).toFixed(d) + '%';
+const wpct = v => v == null ? '–' : (100 * v).toFixed(1) + '%';
+const cls = v => v == null ? '' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+const thirds = g => ['0', '1/3', '2/3', '3/3'][Math.round(g * 3)];
+const ACT = {BUY: 'text-emerald-400', ADD: 'text-emerald-300', TRIM: 'text-amber-400', SELL: 'text-rose-400'};
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => { x.classList.remove('tab-on'); x.classList.add('text-slate-400'); });
+  b.classList.add('tab-on'); b.classList.remove('text-slate-400');
+  ['overview', 'signals', 'trades', 'rankings', 'rules'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+
+async function get(p) { const r = await fetch(p); return r.json(); }
+
+function chart(eq) {
+  const el = $('chart');
+  if (!eq.length) { el.innerHTML = '<div class="text-sm text-slate-500">No history yet.</div>'; return; }
+  const W = el.clientWidth || 600, H = el.clientHeight || 256, pad = 36;
+  const e0 = eq[0].equity, b0 = eq[0].benchmark_close;
+  const a = eq.map(r => r.equity / e0), b = eq.map(r => b0 ? r.benchmark_close / b0 : 1);
+  const lo = Math.min(...a, ...b), hi = Math.max(...a, ...b), span = (hi - lo) || 0.02;
+  const x = i => pad + (W - pad - 8) * (eq.length === 1 ? 0.5 : i / (eq.length - 1));
+  const y = v => 8 + (H - 30) * (1 - (v - lo + span * 0.05) / (span * 1.1));
+  const line = (arr, c, w) => `<polyline fill="none" stroke="${c}" stroke-width="${w}" points="${arr.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>`;
+  const ticks = [lo, (lo + hi) / 2, hi].map(v => `<text x="2" y="${y(v) + 4}" fill="#64748B" font-size="10" class="mono">${((v - 1) * 100).toFixed(1)}%</text><line x1="${pad}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#151D2C"/>`).join('');
+  el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}">${ticks}${line(b, '#64748B', 1.5)}${line(a, '#22D3EE', 2.5)}
+    <text x="${pad}" y="${H - 4}" fill="#64748B" font-size="10">${eq[0].date}</text><text x="${W - 70}" y="${H - 4}" fill="#64748B" font-size="10">${eq[eq.length - 1].date}</text></svg>`;
+}
+
+async function load() {
+  const [s, eq, sig, tr, rk] = await Promise.all([get('/api/orbit/summary'), get('/api/orbit/equity'), get('/api/orbit/signals'), get('/api/orbit/trades'), get('/api/orbit/rankings')]);
+  $('ver').textContent = 'v' + s.version;
+  $('cands').textContent = (s.rules?.candidates || []).join(', ');
+  $('bench-name').textContent = $('bench-name2').textContent = s.account?.benchmark || 'SPY';
+  if (!s.last_run) { $('empty').classList.remove('hidden'); }
+  $('subtitle').textContent = s.started ? `Forward test since ${s.started} · last close processed ${s.last_run?.run_date || '–'}` : 'Forward test not started yet';
+
+  const a = s.account;
+  if (a) {
+    $('k-equity').textContent = usd(a.equity);
+    $('k-start').textContent = `Started with ${usd(s.start_capital)} on ${s.started}`;
+    $('k-ret').textContent = pct(a.return_pct, 2); $('k-ret').className = 'text-2xl font-extrabold mono mt-1 ' + cls(a.return_pct);
+    $('k-bench').textContent = `${a.benchmark} over the same days: ${pct(a.benchmark_return_pct, 2)}`;
+    $('k-inv').textContent = wpct(a.invested_pct);
+    $('k-cash').textContent = `${usd(a.invested)} in stocks · ${usd(a.cash)} cash`;
+    $('k-dd').textContent = pct(a.max_drawdown_pct); $('k-dd').className = 'text-2xl font-extrabold mono mt-1 ' + (a.max_drawdown_pct < -0.1 ? 'text-rose-400' : 'text-slate-200');
+    $('k-days').textContent = `${a.days} trading day(s) tracked`;
+  }
+  const g = s.last_run;
+  if (g) {
+    $('gear-big').textContent = thirds(g.gear);
+    const row = (ok, txt, val) => `<div class="flex items-start gap-2"><span>${ok ? '✅' : '❌'}</span><div><div>${txt}</div><div class="text-xs text-slate-500 mono">${val}</div></div></div>`;
+    $('gear-rows').innerHTML =
+      row(g.spx_ok, 'S&P 500 above its 200-day average', `${Number(g.spx).toFixed(0)} vs ${Number(g.spx_sma).toFixed(0)}`) +
+      row(g.dxy_ok, 'Dollar below its 200-day average', `${Number(g.dxy).toFixed(2)} vs ${Number(g.dxy_sma).toFixed(2)}`) +
+      row(g.yield_ok, 'No 10-year yield shock (20-day rise < 0.30)', `${Number(g.tnx).toFixed(2)}%, ${g.tnx_change >= 0 ? '+' : ''}${Number(g.tnx_change).toFixed(2)} in 20 days`);
+    $('gear-note').textContent = `As of the ${g.run_date} close. Target: ${thirds(g.gear)} of the account in ${(s.selection || []).length} stocks.`;
+  }
+  $('pending').innerHTML = s.pending.length ? `<div class="mb-2 text-xs text-slate-500">Fill on ${s.pending[0].exec_date}</div><div class="flex flex-wrap gap-2">` +
+    s.pending.map(p => `<span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 mono text-xs"><span class="${ACT[p.action]}">${p.action}</span> ${p.ticker} ${wpct(p.prev_weight)} → ${wpct(p.target_weight)}</span>`).join('') + '</div>' : 'None';
+  $('holdings').innerHTML = s.positions.length ? s.positions.map(p => {
+    const pnl = p.market_value - p.cost_basis;
+    return `<tr><td class="mono font-semibold">${p.ticker}</td><td class="num mono">${Number(p.shares).toFixed(3)}</td><td class="num mono">${usd2(p.last_price)}</td><td class="num mono">${usd(p.market_value)}</td><td class="num mono">${wpct(p.weight)}</td><td class="num mono ${cls(pnl)}">${usd(pnl)} (${pct(pnl / p.cost_basis)})</td><td class="mono text-xs text-slate-400">${p.opened_date || ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="text-slate-500">No holdings yet.</td></tr>';
+  chart(eq);
+
+  $('signals').innerHTML = sig.length ? sig.map(x => `<tr><td class="mono text-xs">${x.signal_date}</td><td class="mono text-xs">${x.exec_date}</td><td class="mono font-semibold">${x.ticker}</td><td class="${ACT[x.action]} font-semibold">${x.action}</td><td class="text-xs text-slate-400">${(x.reason || '').replace('_', ' ').toLowerCase()}</td><td class="num mono">${wpct(x.prev_weight)}</td><td class="num mono">${wpct(x.target_weight)}</td><td class="num mono">${thirds(x.gear)}</td><td class="num mono">${x.exec_price ? usd2(x.exec_price) : '–'}</td><td class="text-xs">${x.status}</td></tr>`).join('') : '<tr><td colspan="10" class="text-slate-500">No signals yet.</td></tr>';
+  $('trades').innerHTML = tr.length ? tr.map(x => `<tr><td class="mono text-xs">${x.trade_date}</td><td class="mono font-semibold">${x.ticker}</td><td class="${x.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${x.side}</td><td class="num mono">${Number(x.shares).toFixed(3)}</td><td class="num mono">${usd2(x.price)}</td><td class="num mono">${usd(x.value)}</td><td class="num mono">${usd2(x.cost)}</td><td class="num mono ${cls(x.realized_pnl)}">${x.realized_pnl == null ? '' : usd2(x.realized_pnl)}</td></tr>`).join('') : '<tr><td colspan="8" class="text-slate-500">No fills yet.</td></tr>';
+  $('rank-date').textContent = rk.date ? `(${rk.date})` : '';
+  $('rankings').innerHTML = rk.rows.length ? rk.rows.map(r => `<tr class="${r.selected ? '' : 'text-slate-500'}"><td class="mono">${r.rank || ''}</td><td class="mono font-semibold">${r.ticker}</td><td class="num mono ${r.selected ? cls(r.revenue_growth) : ''}">${pct(r.revenue_growth)}</td><td class="mono text-xs">${r.fy_end || ''}</td><td class="mono text-xs">${r.filed || ''}</td><td>${r.selected ? '✅' : ''}</td><td class="text-xs">${r.note || ''}</td></tr>`).join('') : '<tr><td colspan="7" class="text-slate-500">No ranking yet.</td></tr>';
+}
+load().catch(e => { $('empty').classList.remove('hidden'); $('empty').textContent = 'Could not load Orbit data: ' + e; });
+window.addEventListener('resize', () => get('/api/orbit/equity').then(chart));
+</script>
+</body>
+</html>

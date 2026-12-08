@@ -28,9 +28,10 @@ except ImportError:
                     k, v = line.split("=", 1)
                     os.environ[k.strip()] = v.strip().strip("'\"")
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8598127712:AAHDz8HNum6QT9G9aA4OOvW050TeWO_0u8Y")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "5847323936")
-PORTAL_URL = os.getenv("PORTAL_URL", "https://aura-quant-k37x.onrender.com").rstrip("/")
+# "or": an empty env var (unset GitHub secret) falls back to the default
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN") or ("8598127712:AAHDz8HNum6QT9G9aA4OOvW050TeWO_0u8Y")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID") or "5847323936"
+PORTAL_URL = (os.getenv("PORTAL_URL") or "https://aura-quant-k37x.onrender.com").rstrip("/")
 
 
 def send_telegram_message(

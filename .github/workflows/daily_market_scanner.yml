@@ -1,23 +1,26 @@
-name: Daily Market Open Scanner & Telegram Alerts
+name: Orbit Daily Run & Telegram Signals
 
+# Orbit decides on the official 4:00 PM New York close and fills at the next regular-session open.
+# 22:30 UTC = 5:30 PM New York in winter (EST) and 6:30 PM in summer (EDT), so the close is always final.
+# The 01:30 UTC run is a safety retry; the engine is idempotent (a close already processed is skipped).
+# Nasdaq/NYSE 23/5 overnight trading (from Dec 2026) does not change the 4 PM close or the 9:30 AM open used here.
+# (The old Universe/Galaxy scanners are paused; their code is kept in src/scanner.py and src/galaxy_scanner.py.)
 on:
   schedule:
-    # 1. Post-Market Close: 20:30 UTC (11:30 PM Qatar / 4:30 PM NY) Monday-Friday
-    #    When the trading day has finished and all daily candles are 100% complete.
-    - cron: '30 20 * * 1-5'
+    - cron: '30 22 * * 1-5'
+    - cron: '30 1 * * 2-6'
+  workflow_dispatch:
 
-    # 2. Pre-Market Open: 13:00 UTC (4:00 PM Qatar / 9:00 AM NY) Monday-Friday
-    #    30 mins before opening bell for final morning briefing and entry levels.
-    - cron: '0 13 * * 1-5'
-  workflow_dispatch: # Allows manual trigger from GitHub Actions tab
+concurrency:
+  group: orbit-daily
+  cancel-in-progress: false
 
 jobs:
-  run-scanners:
+  orbit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout Codebase
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
@@ -26,44 +29,19 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Wake Up & Trigger Cloud Portal Scan
-        run: |
-          echo "Triggering cloud portal scan at https://aura-quant-k37x.onrender.com..."
-          curl -s -X POST https://aura-quant-k37x.onrender.com/api/scan \
-            -H "Content-Type: application/json" \
-            -d '{"target": "both", "refresh": true, "notify": false}' || true
-
-      - name: Run Scanners & Dispatch Telegram Signals
+      - name: Run Orbit (orders, paper account, Telegram)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || '8598127712:AAHDz8HNum6QT9G9aA4OOvW050TeWO_0u8Y' }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || '5847323936' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           PORTAL_URL: 'https://aura-quant-k37x.onrender.com'
-        run: |
-          python -c "
-          from src.galaxy_scanner import run_galaxy_scan
-          from src.scanner import run_daily_scan
-          from src.notifier import notify_scanner_results
+        run: python -m src.orbit.run
 
-          print('Running Galaxy v2 Scan...')
-          galaxy_setups, g_date = run_galaxy_scan(refresh=True)
-
-          print('Running Universe Swing Scan...')
-          universe_setups, u_date = run_daily_scan(refresh=True)
-
-          scan_date = g_date or u_date or 'Today'
-          print(f'Sending Telegram alerts for {len(galaxy_setups)} Galaxy setups and {len(universe_setups)} Universe setups...')
-          notify_scanner_results(galaxy_setups, universe_setups, scan_date=scan_date)
-          "
-
-      - name: Commit & Sync Updated Price Data
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/prices/ data/galaxy/ || true
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore(cron): sync price data [skip ci]" && git push)
+      - name: Wake the portal
+        run: curl -s -o /dev/null https://aura-quant-k37x.onrender.com/ || true
