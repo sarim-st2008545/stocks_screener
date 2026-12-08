@@ -61,12 +61,19 @@ def one(sql: str, params: tuple = (), db_path: Optional[Path] = None) -> Optiona
     return r[0] if r else None
 
 
+def _plain(v):
+    """numpy scalars -> Python types (psycopg2 cannot adapt numpy.float64 / numpy.bool_)."""
+    if hasattr(v, "item") and type(v).__module__ == "numpy":
+        return v.item()
+    return v
+
+
 def execute_many(statements: list[tuple[str, tuple]], db_path: Optional[Path] = None):
     """Run several writes in one transaction (all or nothing)."""
     conn = connect(db_path); cur = conn.cursor()
     try:
         for sql, params in statements:
-            cur.execute(sql, params)
+            cur.execute(sql, tuple(_plain(p) for p in params))
         conn.commit()
     except Exception:
         conn.rollback(); raise
