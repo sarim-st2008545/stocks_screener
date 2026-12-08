@@ -1,0 +1,39 @@
+# ORBIT strategy configuration (v1.1, finalized Dec 7 2026). See ORBIT_STRATEGY.md.
+strategy: orbit
+version: "1.1"
+
+# Candidate pool. A stock is ranked only once it has >= 1 year of prices and two fiscal years of revenue in SEC filings.
+candidates:
+  # Note: "ON" must stay quoted (YAML reads a bare ON as true).
+  # S&P 500 members whose SEC industry code is 3674 (semiconductors), 3559 (chip equipment),
+  # 3825 (electronic test) or 3827 (optical inspection), as of Dec 2026. Update when S&P adds/removes one
+  # (S&P announces changes ~quarterly; check press.spglobal.com).
+  sp500_chips: [ADI, AMAT, AMD, AVGO, COHR, FSLR, INTC, KLAC, LRCX, MCHP, MPWR, MRVL, MU, NVDA, NXPI, "ON", Q, SWKS, TER, TXN, VLTO]
+  # Big foreign chip makers listed in the US (added by user decision, v1.1). Revenue from 20-F annual reports.
+  foreign_chips: [TSM, ASML, ARM]
+
+selection:
+  hold_fraction: 0.5        # hold the faster-growing half
+  min_holdings: 2
+  min_ranked_to_rank: 4     # if fewer than 4 stocks have revenue growth, hold all candidates
+  min_history_days: 261     # ~1 year of daily prices
+  max_fy_age_days: 470      # latest fiscal year must have ended within ~15 months
+
+# Revenue values missing from SEC XBRL data (taken from the company's filed annual report).
+revenue_overrides:
+  TSM:
+    - {fy_end: "2025-12-31", value: 3809050000000, filed: "2026-04-16", unit: TWD}
+    - {fy_end: "2024-12-31", value: 2894307700000, filed: "2025-04-17", unit: TWD}
+
+gear:
+  spx_symbol: "^GSPC"
+  dxy_symbol: "DX-Y.NYB"
+  tnx_symbol: "^TNX"
+  sma_days: 200
+  yield_window_days: 20
+  yield_jump_points: 0.30   # 10-year yield up more than 0.30 percentage points in 20 days = shock
+
+forward_test:
+  start_capital_usd: 10000
+  cost_rate: 0.001          # 0.10% of every dollar traded
+  benchmark: SPY

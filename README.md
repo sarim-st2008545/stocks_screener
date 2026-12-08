@@ -1,3 +1,6 @@
+> **Live strategy (Dec 2026): ORBIT.** The portal, the daily job and Telegram run Orbit. Everything about it is in
+> [ORBIT_STRATEGY.md](ORBIT_STRATEGY.md). Universe and Galaxy are paused; their docs and code are kept.
+
 # AI Infrastructure Equity Research & Portfolio Systems
 
 A fundamentals-first research and portfolio-management system for long-term investing in

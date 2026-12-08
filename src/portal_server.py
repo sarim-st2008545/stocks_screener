@@ -171,6 +171,27 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
         # -------------------------------------------------------------
         # REST API Routes
         # -------------------------------------------------------------
+        if path.startswith("/api/orbit/"):
+            from src.orbit import api as orbit_api
+            q = parse_qs(parsed.query)
+            limit = int(q.get("limit", ["500"])[0])
+            routes = {
+                "/api/orbit/summary": lambda: orbit_api.summary(),
+                "/api/orbit/signals": lambda: orbit_api.signals(limit),
+                "/api/orbit/trades": lambda: orbit_api.trades(limit),
+                "/api/orbit/equity": lambda: orbit_api.equity(),
+                "/api/orbit/rankings": lambda: orbit_api.rankings(),
+                "/api/orbit/runs": lambda: orbit_api.runs(min(limit, 500)),
+            }
+            if path in routes:
+                try:
+                    self.send_json(routes[path]())
+                except Exception as e:
+                    self.send_json({"error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            self.send_error(HTTPStatus.NOT_FOUND, "API endpoint not found")
+            return
+
         if path == "/api/portfolio":
             prices = get_latest_cached_prices()
             summary = records.get_portfolio_summary(latest_prices=prices)
@@ -227,7 +248,11 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
         # -------------------------------------------------------------
         # Static Web Portal Files
         # -------------------------------------------------------------
-        if path == "/" or path == "/index.html":
+        # Orbit is the live strategy (home page). The old Universe/Galaxy portal stays available at /legacy.
+        if path in ("/", "/orbit", "/orbit.html"):
+            file_path = PORTAL_DIR / "orbit.html"
+            content_type = "text/html; charset=utf-8"
+        elif path in ("/legacy", "/legacy/", "/index.html"):
             file_path = PORTAL_DIR / "index.html"
             content_type = "text/html; charset=utf-8"
         else:
@@ -382,6 +407,26 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
                 self.send_json({"error": str(e)}, status=HTTPStatus.BAD_REQUEST)
             return
 
+        elif path == "/api/orbit/run":
+            # Runs the daily Orbit engine (idempotent: a close already processed is skipped).
+            try:
+                from src.orbit import engine as orbit_engine, notify as orbit_notify
+                res = orbit_engine.run()
+                sent = orbit_notify.send(res) if payload.get("notify") else 0
+                self.send_json({"status": "ok", "processed_days": [r["date"] for r in res], "telegram_sent": sent})
+            except Exception as e:
+                self.send_json({"error": str(e)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        elif path == "/api/scan" and payload.get("target") == "orbit":
+            try:
+                from src.orbit import engine as orbit_engine
+                res = orbit_engine.run()
+                self.send_json({"status": "ok", "scanned": "orbit", "processed_days": [r["date"] for r in res]})
+            except Exception as e:
+                self.send_json({"error": str(e)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
         elif path == "/api/scan":
             scan_target = payload.get("target", "both")
             refresh = bool(payload.get("refresh", False))
@@ -439,6 +484,11 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
 
 def run_server(host: str = "127.0.0.1", port: int = 8080):
     records.init_db()
+    try:
+        from src.orbit import store as orbit_store
+        orbit_store.init()
+    except Exception as e:
+        print(f"  Orbit tables not initialised: {e}")
     # Pre-warm prices cache asynchronously so the first user page-load is instantaneous
     threading.Thread(target=get_latest_cached_prices, kwargs={"force_refresh": True}, daemon=True).start()
     server_address = (host, port)
