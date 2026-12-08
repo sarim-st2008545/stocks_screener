@@ -160,3 +160,9 @@ def test_portal_routes(tmp_path, monkeypatch):
     assert b"Orbit" in h.wfile.getvalue()
     h = H("/legacy")
     assert b"Legacy view" in h.wfile.getvalue()
+
+
+def test_numpy_params_become_plain_python():
+    vals = [store._plain(np.float64(1.5)), store._plain(np.bool_(True)), store._plain(np.int64(3)), store._plain("x"), store._plain(None)]
+    assert vals == [1.5, True, 3, "x", None]
+    assert [type(v) for v in vals[:3]] == [float, bool, int]
